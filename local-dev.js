@@ -17,6 +17,17 @@ const https = require('https');
 const fs = require('fs');
 const path = require('path');
 
+// Load .env if present (for PostgreSQL / environment config)
+try {
+  const envPath = path.join(__dirname, '.env');
+  if (fs.existsSync(envPath)) {
+    for (const line of fs.readFileSync(envPath, 'utf8').split(/\r?\n/)) {
+      const m = line.match(/^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)\s*$/);
+      if (m && !(m[1] in process.env)) process.env[m[1]] = m[2].replace(/^['"]|['"]$/g, '');
+    }
+  }
+} catch (e) {}
+
 // ---------- CLI ----------
 let PORT = 3210;               // 3000 is often taken by another local dev server on this PC
 let PROJECT_OVERRIDE = null;

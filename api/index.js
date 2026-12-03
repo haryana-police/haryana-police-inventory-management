@@ -16,11 +16,19 @@
 //    unit's records.
 //    Unauthorised writes are rejected with 401/403 - the UI can be bypassed,
 //    this gate cannot.
-const { Pool } = require('./_filepool');
+const { Pool } = require('pg');
 const bcrypt = require('bcryptjs');
 const crypto = require('crypto');
 const { guardInspectionWrites, canAccessInspectionUnit, inspectionAttachmentScopes, guardShramDaanWrites, projectStateFor, restoreScopeFor, ITEM_STORE_KEY, diffItemWrites, authorizeItemWrites, authorizeUserCollectionWrite, diffConsumableWrites, authorizeConsumableWrites, diffStructureWrites, authorizeStructureWrites, diffMaintenanceWrites, authorizeMaintenanceWrites, finalizeMaintenanceState, MAINT_KEY_PREFIX } = require('./_rbac');
-const pool = new Pool();
+const pool = new Pool(process.env.DATABASE_URL
+  ? { connectionString: process.env.DATABASE_URL }
+  : {
+      host: process.env.PGHOST || 'localhost',
+      port: Number(process.env.PGPORT || 55432),
+      user: process.env.PGUSER || 'postgres',
+      password: process.env.PGPASSWORD || 'Kapil@123',
+      database: process.env.PGDATABASE || 'haryana_police_inventory',
+    });
 const Distribution = require('./_distribution');
 const { inDistrictScope } = require('./_rbac');
 const POLICE_LANDS_KEY = 'hp_inventory.police_lands';
@@ -79,7 +87,7 @@ const DEMO_SEED_ACCOUNTS = [
 // password the new accounts are hashed with; carried over from the demo copy
 // they would be built for demo@123 and a real installation, which answers to
 // hp@123, would show the card and then refuse the sign-in.
-try { pool.syncDemoAccounts(DEMO_PASSWORD); } catch (e) { console.warn('[demo-sync]', e && e.message); }
+try { if (typeof pool.syncDemoAccounts === 'function') pool.syncDemoAccounts(DEMO_PASSWORD); } catch (e) { console.warn('[demo-sync]', e && e.message); }
 
 // Mirrors ROLE_LABELS in app.js, kept server-side so the demo list is built from
 // the same vocabulary the app already uses - no role is invented.
@@ -781,7 +789,7 @@ async function route(req, res) {
     const bcryptHashed = users.filter(u => typeof u.password === 'string' && u.password.startsWith('$2')).length;
     return res.json({
       ok: true,
-      db: 'filedb',
+      db: 'postgres',
       users: users.length,
       bcryptHashed,
       passwordsAllHashed: users.length > 0 && bcryptHashed === users.length,
