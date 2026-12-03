@@ -754,6 +754,28 @@ async function route(req, res) {
     created_at BIGINT NOT NULL
   )`);
 
+  // Auto-seed initial accounts/districts on a fresh PostgreSQL database
+  try {
+    const existing = await pool.query(`SELECT data FROM app_state WHERE id = 1`);
+    const existingUsers = existing.rows[0]?.data?.['hp_inventory.users'];
+    if (!existing.rows.length || !Array.isArray(existingUsers) || existingUsers.length === 0) {
+      const fs = require('fs');
+      const path = require('path');
+      const seedPath = path.join(__dirname, '..', 'seed-accounts.json');
+      if (fs.existsSync(seedPath)) {
+        const seedData = JSON.parse(fs.readFileSync(seedPath, 'utf8'));
+        await pool.query(
+          `INSERT INTO app_state (id, data) VALUES (1, $1::jsonb)
+           ON CONFLICT (id) DO UPDATE SET data = app_state.data || EXCLUDED.data`,
+          [JSON.stringify(seedData)]
+        );
+        console.log('[pg-seed] Auto-seeded accounts & districts from seed-accounts.json');
+      }
+    }
+  } catch (e) {
+    console.warn('[pg-seed]', e && e.message);
+  }
+
   // Self-heal legacy plaintext passwords before handling any request.
   await sweepPlaintextPasswords();
   // And collapse any duplicate user rows before one can be written back.
